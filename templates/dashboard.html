@@ -1,0 +1,637 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="flash-message {{ category }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<style>
+.expiry-3m {
+    color:#ff4d4d;
+}
+
+.expiry-6m {
+    color: #ff9800 !important;
+}
+</style>
+
+<div class="hero">
+    <h1>Dashboard</h1>
+</div>
+
+<div class="page-actions" style="margin-bottom: 20px; display: flex; gap: 10px; justify-content: flex-end;">
+
+    <button type="button" class="action-btn" id="openAddModalBtn">Add Item</button>
+
+</div>
+
+{% if role == 'admin' %}
+<div id="categoryBox"
+     style="
+        display:none;
+        margin: 20px auto;
+        background:#f9f9f9;
+        padding:25px;
+        border-radius:12px;
+        width: 100%;
+        max-width: 900px;
+     ">
+
+    <h3 style="margin-bottom:15px;">Manage Categories</h3>
+
+    <!-- ADD CATEGORY -->
+    <div style="margin-bottom:20px;">
+        <input type="text" id="newCategoryInput" placeholder="New category"
+               style="width:100%; padding:10px; margin-bottom:10px;">
+
+        <button onclick="addCategory()" style="width:100%;">Add</button>
+    </div>
+
+    <!-- DELETE CATEGORY -->
+    <div>
+        <select id="manageCategorySelect"
+                style="width:100%; padding:10px; margin-bottom:10px;">
+            <option value="">Select Category</option>
+            {% for cat in all_categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+        </select>
+
+        <button onclick="deleteCategory()"
+            style="background:#e53935; color:white; border:none; padding:10px; border-radius:8px;">
+            Delete
+        </button>
+    </div>
+
+</div>
+{% endif %}
+
+<!-- ========================
+     FILTER BAR
+======================== -->
+<div class="filter-bar" style="margin-bottom: 15px; display: flex; gap: 10px;">
+
+    <!-- SEARCH -->
+    <input
+        type="text"
+        id="searchInput"
+        placeholder="Search item..."
+        style="padding: 8px; width: 200px;"
+    >
+
+    <!-- CATEGORY -->
+    <select id="categoryFilter" style="padding: 8px;">
+        <option value="">All Categories</option>
+        {% for cat in used_categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+        {% endfor %}
+    </select>
+
+    <!-- EXPIRY FILTER -->
+    <select id="expiryFilter" style="padding: 8px;">
+        <option value="">All Items</option>
+        <option value="expired">Expired</option>
+        <option value="expiring-3m">Expiring Soon (3 months)</option>
+        <option value="expiring-6m">Expiring Soon (6 months)</option>
+    </select>
+
+    <!-- 🔥 NEW SORT -->
+    <select id="dateSort" style="padding: 8px;">
+        <option value="">Sort by Date</option>
+        <option value="asc">Earliest(ASC)</option>
+        <option value="desc">Latest(DESC)</option>
+    </select>
+
+    <select onchange="changePerPage(this.value)" style="padding: 8px;">
+        <option value="10" {% if per_page == 10 %}selected{% endif %}>All</option>
+        <option value="25" {% if per_page == 25 %}selected{% endif %}>Top 25</option>
+        <option value="50" {% if per_page == 50 %}selected{% endif %}>Top 50</option>
+        <option value="100" {% if per_page == 100 %}selected{% endif %}>Top 100</option>
+    </select>
+
+</div>
+
+<div id="dashboardContainer">
+
+    {% include "dashboard_partial.html" %}
+
+</div>
+
+<!-- ========================
+     ADD MODAL
+======================== -->
+<div id="addModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" id="closeAddModalBtn">&times;</span>
+        <h2>Add Item</h2>
+
+        <form
+            id="addItemForm"
+            method="POST"
+            enctype="multipart/form-data"
+        >
+
+            <!-- ITEM NAME -->
+            <label>Item Name</label>
+            <input type="text" name="name" required>
+
+            <label>Upload Files</label>
+            <small style="color: gray;">
+                Max 5 files. Allowed: JPG, PNG, PDF, DOCX
+            </small>
+            <div class="drop-zone" id="addDropZone">
+                <p>Drag & drop files here or click to upload</p>
+                <input type="file" name="files" id="addFileInput" multiple hidden 
+                    accept=".jpg,.jpeg,.png,.pdf,.docx">
+            </div>
+
+<div id="addFilePreview"></div>
+
+            <!-- CATEGORY -->
+            <label>Category</label>
+
+            <select name="category" id="categorySelect" required>
+                <option value="">Select Category</option>
+                {% for cat in all_categories %}
+                    <option value="{{ cat }}">{{ cat }}</option>
+                {% endfor %}
+            </select>
+
+            <!-- EXPIRY DATE -->
+            <label>Expiry Date</label>
+            <input type="date" name="expiry" required>
+
+            <!-- REMARKS -->
+            <label>Remarks</label>
+            <textarea name="remarks"></textarea>
+
+            <!-- SUBMIT -->
+            <button
+                type="button"
+                id="saveAddItemBtn"
+            >
+                Add Item
+            </button>
+
+        </form>
+    </div>
+</div>
+
+<!-- ========================
+     EDIT MODAL
+======================== -->
+<div id="editModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" id="closeEditModalBtn">&times;</span>
+        <h2>Edit Item</h2>
+
+        <form id="editForm" method="POST" enctype="multipart/form-data">
+
+        <label>Item Name</label>
+        <input type="text" id="edit_name" name="name" required>
+
+        <label>Upload New Files</label>
+        <small style="color: gray;">
+            Max 5 files. Allowed: JPG, PNG, PDF, DOCX
+        </small>
+        <div class="drop-zone" id="editDropZone">
+            <p>Drag & drop files here or click to upload</p>
+            <input type="file" name="files" id="editFileInput" multiple hidden 
+                accept=".jpg,.jpeg,.png,.pdf,.docx">
+        </div>
+
+<div id="editFilePreview"></div>
+
+        <label>Category</label>
+        <select id="edit_category" name="category" required>
+            <option value="">Select Category</option>
+            {% for cat in all_categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+        </select>
+
+        <label>Expiry Date</label>
+        <input type="date" id="edit_expiry" name="expiry" required>
+
+        <label>Remarks</label>
+        <textarea id="edit_remarks" name="remarks"></textarea>
+
+        <button type="submit">Update Item</button>
+    </form>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+
+
+<div id="fileModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeFileModal()">&times;</span>
+        <h2>Files</h2>
+        <div id="fileList"></div>
+    </div>
+</div>
+
+<div id="reminderModal" class="modal">
+    <div class="modal-content reminder-modal">
+        <span class="close-btn" id="closeReminderModalBtn">&times;</span>
+        <h2>Reminder Settings</h2>
+
+        <form id="reminderForm" method="POST" action="/update_email_reminder">
+
+            <input type="hidden" id="from_email_flag" name="from_email">
+            <input type="hidden" id="all_items" name="all_items">
+
+            <input type="hidden" id="reminder_item_id" name="single_item_id">
+
+            <div id="singleReminderItem">
+                <p id="reminderItemName"></p>
+            </div>
+
+            <div id="emailReminderItems" style="display:none;">
+                <label>Select Expiring Item</label>
+                <select id="email_item_select" name="item_id">
+                    <option value="">-- Select Item --</option>
+                    {% for item in email_items %}
+                        <option value="{{ item[0] }}">
+                            {{ item[1] }} — {{ item[3] }} day(s) left
+                            {% if item[5] == 1 %}
+                                (Stopped)
+                            {% elif item[4] %}
+                                ({{ item[4] }} days)
+                            {% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <label>Reminder Option</label>
+            <select id="reminder_option" name="reminder_option"
+                    onchange="toggleReminderInputs()"
+                    style="width:100%; padding:10px; margin-bottom:10px;">
+                <option value="custom">Custom Reminder</option>
+                <option value="stop">Stop Reminder</option>
+            </select>
+
+            <div id="customReminderSection">
+                <label>Start Reminder Before Expiry</label>
+
+                <div class="reminder-input-group">
+
+                    <input 
+                        type="number"
+                        id="reminder_value"
+                        name="reminder_value"
+                        placeholder="Enter number"
+                        min="1"
+                        step="1"
+                        value="1"
+                    >
+
+                    <select name="reminder_unit">
+                        <option value="days">Days</option>
+                        <option value="weeks">Weeks</option>
+                        <option value="months">Months</option>
+                    </select>
+
+                </div>
+            </div>
+
+            <button type="button" class="reminder-save-btn">Apply</button>
+        </form>
+    </div>
+</div>
+
+<!-- ========================
+     FILTER + SORT SCRIPT
+======================== -->
+<script>
+const searchInput = document.getElementById("searchInput");
+const categoryFilter = document.getElementById("categoryFilter");
+const expiryFilter = document.getElementById("expiryFilter");
+const dateSort = document.getElementById("dateSort");
+
+function filterAndSortTable() {
+    const searchValue = searchInput.value.toLowerCase();
+    const categoryValue = categoryFilter.value.toLowerCase();
+    const expiryValue = expiryFilter.value;
+    const sortValue = dateSort.value;
+
+    let rows = Array.from(document.querySelectorAll(".item-row"));
+    const today = new Date();
+
+    rows.forEach(row => {
+        const name = row.dataset.name;
+        const category = row.dataset.category;
+        const date = new Date(row.dataset.date);
+
+        const daysLeft = (date - today) / (1000 * 60 * 60 * 24);
+
+        const matchSearch = name.includes(searchValue);
+        const matchCategory = !categoryValue || category === categoryValue;
+
+        let matchExpiry = true;
+
+        if (expiryValue === "expired") {
+            matchExpiry = daysLeft < 0;
+        } else if (expiryValue === "expiring-3m") {
+            matchExpiry = daysLeft >= 0 && daysLeft <= 90;
+        } else if (expiryValue === "expiring-6m") {
+            matchExpiry = daysLeft > 90 && daysLeft <= 180;
+        }
+
+        row.style.display = (matchSearch && matchCategory && matchExpiry) ? "" : "none";
+    });
+
+    // SORT
+    if (sortValue) {
+        rows.sort((a, b) => {
+            const dateA = new Date(a.dataset.date);
+            const dateB = new Date(b.dataset.date);
+
+            return sortValue === "asc"
+                ? dateA - dateB
+                : dateB - dateA;
+        });
+
+        const tbody = document.querySelector("tbody");
+
+        rows.forEach(row => tbody.appendChild(row));
+    }
+}
+
+searchInput.addEventListener("input", filterAndSortTable);
+categoryFilter.addEventListener("change", filterAndSortTable);
+expiryFilter.addEventListener("change", filterAndSortTable);
+dateSort.addEventListener("change", filterAndSortTable);
+</script>
+
+<script>
+
+async function loadDashboard(page = 1) {
+
+    const perPage =
+        document.querySelector(
+            '[onchange="changePerPage(this.value)"]'
+        ).value;
+
+    const response = await fetch(
+        `/dashboard_partial?page=${page}&per_page=${perPage}`
+    );
+
+    const html = await response.text();
+
+    document.getElementById("dashboardContainer")
+        .innerHTML = html;
+
+    filterAndSortTable();
+
+    initializeEditButtons();
+
+}
+
+function changePerPage() {
+
+    loadDashboard(1);
+
+}
+
+</script>
+
+<script>
+function confirmEdit() {
+    return confirm("Confirm update? Changes will be saved.");
+}
+</script>
+
+<script>
+function showAddCategory() {
+    document.getElementById("addCategoryBox").style.display = "block";
+}
+
+function addCategory() {
+    const input = document.getElementById("newCategoryInput");
+    const category = input.value.trim();
+
+    if (!category) {
+        alert("Enter category name");
+        return;
+    }
+
+    fetch('/add_category', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ category })
+    })
+    .then(res => {
+        if (res.ok) {
+
+            // 🔥 ADD TO DROPDOWNS IMMEDIATELY
+            addCategoryToDropdown(category);
+
+            input.value = "";
+        } else {
+            alert("Category already exists");
+        }
+    });
+}
+
+function addCategoryToDropdown(category) {
+
+    const addSelect = document.getElementById("categorySelect");
+    const editSelect = document.getElementById("edit_category");
+
+    if (addSelect) {
+        const option = new Option(category, category);
+        addSelect.appendChild(option);
+    }
+
+    if (editSelect) {
+        const option = new Option(category, category);
+        editSelect.appendChild(option);
+    }
+}
+
+
+function removeCategoryFromDropdown(selectId, category) {
+    const select = document.getElementById(selectId);
+
+    if (!select) return;
+
+    [...select.options].forEach(option => {
+        if (option.value === category) {
+            option.remove();
+        }
+    });
+}
+</script>
+
+<script>
+
+document.getElementById("saveAddItemBtn")
+.addEventListener("click", async () => {
+
+    const form =
+        document.getElementById("addItemForm");
+
+    const formData =
+        new FormData(form);
+
+    try {
+
+        const response = await fetch(
+            "/add_item",
+            {
+                method: "POST",
+                body: formData
+            }
+        );
+
+        const data = await response.json();
+
+        if (data.success) {
+
+            alert(data.message);
+
+            // close modal
+            addModal.style.display = "none";
+
+            // reset form
+            form.reset();
+
+            // refresh dashboard
+            location.reload();
+
+        } else {
+
+            alert(data.message);
+
+        }
+
+    } catch (err) {
+
+        alert("Something went wrong.");
+
+    }
+
+});
+
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const reminderModal = document.getElementById("reminderModal");
+    const closeReminderModalBtn = document.getElementById("closeReminderModalBtn");
+    const reminderSaveBtn = document.querySelector(".reminder-save-btn");
+    const fromEmailFlag = document.getElementById("from_email_flag");
+    const singleReminderItem = document.getElementById("singleReminderItem");
+    const emailReminderItems = document.getElementById("emailReminderItems");
+    const emailItemSelect = document.getElementById("email_item_select");
+    const params = new URLSearchParams(window.location.search);
+
+    if (!reminderModal) return;
+
+    function openEmailReminderModal() {
+        if (fromEmailFlag) fromEmailFlag.value = "1";
+        if (singleReminderItem) singleReminderItem.style.display = "none";
+        if (emailReminderItems) emailReminderItems.style.display = "block";
+
+        if (emailItemSelect && emailItemSelect.options.length === 2) {
+            emailItemSelect.selectedIndex = 1;
+        }
+
+        reminderModal.style.display = "flex";
+        toggleReminderInputs();
+    }
+
+    if (params.get("from_email") === "1") {
+        openEmailReminderModal();
+    }
+
+    if (closeReminderModalBtn) {
+        closeReminderModalBtn.addEventListener("click", () => {
+            reminderModal.style.display = "none";
+        });
+    }
+
+    window.addEventListener("click", (event) => {
+        if (event.target === reminderModal) {
+            reminderModal.style.display = "none";
+        }
+    });
+
+    if (reminderSaveBtn) {
+        reminderSaveBtn.addEventListener("click", async () => {
+            const form = document.getElementById("reminderForm");
+            const formData = new FormData(form);
+
+            try {
+                const response = await fetch("/update_email_reminder", {
+                    method: "POST",
+                    body: formData
+                });
+
+                const data = await response.json();
+                alert(data.message || "Reminder updated.");
+
+                if (data.success) {
+                    reminderModal.style.display = "none";
+                    window.location.href = "/dashboard";
+                }
+            } catch (err) {
+                alert("Something went wrong.");
+            }
+        });
+    }
+});
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+    const reminderInput =
+        document.getElementById("reminder_value");
+
+    reminderInput.addEventListener("input", () => {
+
+        if (
+            reminderInput.value === "" ||
+            parseInt(reminderInput.value) < 1
+        ) {
+            reminderInput.value = 1;
+        }
+
+    });
+
+});
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const input = document.getElementById("reminder_value");
+
+    if (!input) return;
+
+    function stopNegative() {
+        if (input.value === "" || Number(input.value) < 1) {
+            input.value = 1;
+        }
+    }
+
+    input.addEventListener("input", stopNegative);
+    input.addEventListener("change", stopNegative);
+    input.addEventListener("keyup", stopNegative);
+    input.addEventListener("mouseup", stopNegative);
+    input.addEventListener("blur", stopNegative);
+
+    setInterval(stopNegative, 100);
+});
+</script>
+
+{% endblock %}

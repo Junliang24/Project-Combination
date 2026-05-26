@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="hero">
+    <h1>Categories</h1>
+</div>
+
+
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="flash-message {{ category }}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<button id="openCategoryModalBtn"
+        style="margin-bottom:20px;">
+    Add Category
+</button>
+
+<!-- ========================
+     CATEGORY TABLE
+======================== -->
+<div class="table-wrapper">
+
+    <h2>All Categories</h2>
+
+    <table>
+
+        <thead>
+            <tr>
+                <th>Category Name</th>
+                <th style="width:140px;">Actions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for cat in categories %}
+            <tr>
+
+                <td>{{ cat[0] }}</td>
+
+                <td>
+
+                    <button
+                        type="button"
+                        class="delete-btn action-btn-fixed"
+                        onclick="deleteCategory('{{ cat[0] }}', this)"
+                    >
+                        Delete
+                    </button>
+
+                </td>
+
+            </tr>
+
+            {% else %}
+
+            <tr>
+                <td colspan="2">No categories found.</td>
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+</div>
+
+<!-- ========================
+     PAGINATION
+======================== -->
+<div style="
+    margin-top:20px;
+    text-align:center;
+">
+
+    {% if page > 1 %}
+        <a href="?page={{ page-1 }}">⬅ Prev</a>
+    {% endif %}
+
+    <span style="margin:0 10px;">
+        Page {{ page }} of {{ total_pages }}
+    </span>
+
+    {% if page < total_pages %}
+        <a href="?page={{ page+1 }}">Next ➡</a>
+    {% endif %}
+
+</div>
+
+<!-- ========================
+     ADD CATEGORY SCRIPT
+======================== -->
+<script>
+function addCategory() {
+
+    const input = document.getElementById("newCategoryInput");
+    const category = input.value.trim();
+
+    if (!category) {
+        alert("Enter category name");
+        return;
+    }
+
+    fetch('/add_category', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ category })
+    })
+    .then(async res => {
+
+        const data = await res.json();
+
+        if (data.success) {
+
+            alert(data.message);
+
+            // ========================
+            // ADD NEW ROW
+            // ========================
+            const tbody =
+                document.querySelector("tbody");
+
+            const row =
+                document.createElement("tr");
+
+            row.innerHTML = `
+                <td>${category}</td>
+
+                <td>
+                    <button
+                        type="button"
+                        class="delete-btn action-btn-fixed"
+                        onclick="deleteCategory('${category}', this)"
+                    >
+                        Delete
+                    </button>
+                </td>
+            `;
+
+            tbody.prepend(row);
+
+            // clear input
+            input.value = "";
+
+            // close modal
+            categoryModal.style.display = "none";
+
+        } else {
+
+            alert(data.message);
+
+        }
+
+    })
+    .catch(() => {
+
+        alert("Something went wrong.");
+
+    });
+}
+</script>
+
+
+
+<!-- ========================
+     ADD CATEGORY MODAL
+======================== -->
+<div id="categoryModal" class="modal">
+
+    <div class="modal-content">
+
+        <span class="close-btn" id="closeCategoryModalBtn">
+            &times;
+        </span>
+
+        <h2>Add Category</h2>
+
+        <input
+            type="text"
+            id="newCategoryInput"
+            placeholder="Enter category name"
+        >
+
+        <button onclick="addCategory()">
+            Save Category
+        </button>
+
+    </div>
+
+</div>
+
+<script>
+
+const categoryModal =
+    document.getElementById("categoryModal");
+
+const openCategoryModalBtn =
+    document.getElementById("openCategoryModalBtn");
+
+const closeCategoryModalBtn =
+    document.getElementById("closeCategoryModalBtn");
+
+openCategoryModalBtn.addEventListener("click", () => {
+    categoryModal.style.display = "flex";
+});
+
+closeCategoryModalBtn.addEventListener("click", () => {
+    categoryModal.style.display = "none";
+});
+
+window.addEventListener("click", function(e) {
+
+    if (e.target === categoryModal) {
+        categoryModal.style.display = "none";
+    }
+});
+
+async function deleteCategory(category, btn) {
+
+    if (!confirm("Delete this category?")) {
+        return;
+    }
+
+    const formData = new FormData();
+
+    formData.append("category", category);
+
+    try {
+
+        const response = await fetch(
+            "/delete_category",
+            {
+                method: "POST",
+                body: formData
+            }
+        );
+
+        const data = await response.json();
+
+        if (data.success) {
+
+            alert(data.message);
+
+            btn.closest("tr").remove();
+
+        } else {
+
+            alert(data.message);
+
+        }
+
+    } catch (err) {
+
+        alert("Something went wrong.");
+
+    }
+
+}
+
+</script>
+{% endblock %}

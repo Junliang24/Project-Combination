@@ -1,0 +1,62 @@
+<div class="table-wrapper">
+
+    <table>
+
+        <thead>
+            <tr>
+                <th>User</th>
+                <th>Action</th>
+                <th>Time</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for log in logs %}
+
+            <tr
+                class="log-row"
+                data-user="{{ log[0]|lower }}"
+                data-action="{{ log[1]|lower }}"
+            >
+
+                <td>{{ log[0] }}</td>
+
+                <td>{{ log[1] }}</td>
+
+                <td>{{ log[2] }}</td>
+
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+</div>
+
+<!-- ========================
+     AJAX PAGINATION
+======================== -->
+<div style="margin-top: 20px; text-align: center;">
+
+    {% if page > 1 %}
+        <a href="javascript:void(0)"
+           onclick="loadLogs(Number('{{ page - 1 }}'))">
+            ⬅ Prev
+        </a>
+    {% endif %}
+
+    <span style="margin: 0 10px;">
+        Page {{ page }} of {{ total_pages }}
+    </span>
+
+    {% if page < total_pages %}
+        <a href="javascript:void(0)"
+           onclick="loadLogs(Number('{{ page + 1 }}'))">
+            Next ➡
+        </a>
+    {% endif %}
+
+</div>

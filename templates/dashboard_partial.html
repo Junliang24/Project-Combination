@@ -1,0 +1,172 @@
+<div class="table-wrapper">
+
+    <h2>All Items</h2>
+
+    <table>
+
+        <thead>
+            <tr>
+                <th>Item Name</th>
+                <th>Category</th>
+                <th>Expiry Date</th>
+                <th>Reminder</th>
+                <th>Created By</th>
+                <th>Files</th>
+                <th>Remarks</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for item in items %}
+
+            <tr class="item-row
+                {% if item[7] >= 0 and item[7] <= 90 %}
+                    expiry-3m
+                {% elif item[7] > 90 and item[7] <= 180 %}
+                    expiry-6m
+                {% endif %}
+            "
+                data-name="{{ item[1] | lower }}"
+                data-category="{{ item[5] | lower if item[5] else '' }}"
+                data-date="{{ item[2] }}"
+            >
+
+                <td>{{ item[1] }}</td>
+
+                <td>{{ item[5] if item[5] else '-' }}</td>
+
+                <td>{{ item[2] }}</td>
+
+                <td>
+
+                    {% if item[7] < 0 %}
+
+                        <span style="color:#c62828; font-weight:600;">
+                            Expired
+                        </span>
+
+                    {% elif item[9] == 1 %}
+
+                        <span style="color:#c62828; font-weight:600;">
+                            Stopped
+                        </span>
+
+                    {% else %}
+
+                        {{ item[8] }} day(s) before
+
+                    {% endif %}
+
+                </td>
+
+                <td>{{ item[3] }}</td>
+
+                <td>
+
+                    {% if file_id_map.get(item[0]) %}
+
+                        <button 
+                            class="view-files-btn"
+                            data-files='{{ file_id_map[item[0]] | tojson | safe }}'
+                            onclick="openFileModalFromBtn(this)">
+
+                            View Files ({{ file_id_map[item[0]]|length }})
+
+                        </button>
+
+                    {% else %}
+
+                        -
+
+                    {% endif %}
+
+                </td>
+
+                <td>{{ item[4] if item[4] else '-' }}</td>
+
+                <td class="actions-cell">
+
+                    {% if role == 'admin' or item[6]|int == session['user_id']|int %}
+
+                        <!-- EDIT -->
+                        <button
+                            type="button"
+                            class="action-btn action-btn-fixed edit-btn"
+                            data-id="{{ item[0] }}"
+                            data-name="{{ item[1] }}"
+                            data-category="{{ item[5] }}"
+                            data-expiry="{{ item[2] }}"
+                            data-remarks="{{ item[4] if item[4] else '' }}"
+                        >
+                            Edit
+                        </button>
+
+                        <!-- DELETE -->
+                        <form
+                            method="POST"
+                            action="/delete_item/{{ item[0] }}"
+                            class="inline-form"
+                        >
+
+                            <button
+                                type="submit"
+                                class="delete-btn action-btn-fixed"
+                                onclick="return confirm('Delete this item?')"
+                            >
+                                Delete
+                            </button>
+
+                        </form>
+
+                    {% endif %}
+
+                </td>
+
+            </tr>
+
+            {% else %}
+
+            <tr>
+                <td colspan="8">No items found.</td>
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+</div>
+
+<!-- PAGINATION -->
+<div style="margin-top: 20px; text-align: center;">
+
+    {% if page > 1 %}
+
+        <a
+            href="javascript:void(0)"
+            onclick="loadDashboard(Number('{{ page - 1 }}'))"
+        >
+            ⬅ Prev
+        </a>
+
+    {% endif %}
+
+    <span style="margin: 0 10px;">
+        Page {{ page }} of {{ total_pages }}
+    </span>
+
+    {% if page < total_pages %}
+
+        <a
+            href="javascript:void(0)"
+            onclick="loadDashboard(Number('{{ page + 1 }}'))"
+        >
+            Next ➡
+        </a>
+
+    {% endif %}
+
+</div>

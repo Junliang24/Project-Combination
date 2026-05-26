@@ -1,0 +1,666 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="flash-message {{ category }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<style>
+    .admin-actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 20px;
+        gap: 12px;   /* 🔥 THIS ADDS SPACE */
+    }
+
+    .admin-table-wrapper {
+        overflow-x: auto;
+    }
+
+    .admin-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #fff;
+        border-radius: 14px;
+        overflow: hidden;
+    }
+
+    .admin-table th,
+    .admin-table td {
+        padding: 16px 14px;
+        text-align: left;
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+    .admin-table th {
+        background: #eef1f7;
+        font-weight: 700;
+    }
+
+    .inline-role-form,
+    .inline-delete-form {
+        display: inline-block;
+    }
+
+    .role-select {
+        padding: 8px;
+        border-radius: 8px;
+        border: 1px solid #d1d5db;
+        margin-right: 8px;
+    }
+
+    .small-btn {
+        padding: 8px 14px;
+        border-radius: 8px;
+        border: none;
+        cursor: pointer;
+        font-weight: 600;
+    }
+
+    .save-btn {
+        background: #140a7a;
+        color: white;
+    }
+
+    .delete-btn {
+        background: #c62828;
+        color: white;
+    }
+
+    .activate-btn {
+        background: #2e7d32;
+        color: white;
+    }
+
+    .primary-btn {
+        width: 100%;
+        padding: 12px;
+        border-radius: 12px;
+        border: none;
+        background: #140a7a;
+        color: white;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .modal {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.45);
+        z-index: 9999;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .modal-content {
+        width: 100%;
+        max-width: 420px;
+        background: #fff;
+        border-radius: 18px;
+        padding: 28px;
+        position: relative;
+    }
+
+    .close-btn {
+        position: absolute;
+        right: 18px;
+        top: 10px;
+        font-size: 26px;
+        cursor: pointer;
+    }
+
+    .modal-content input,
+    .modal-content select {
+        width: 100%;
+        padding: 12px;
+        margin-top: 6px;
+        border-radius: 10px;
+        border: 1px solid #ccc;
+    }
+
+    .helper-text {
+        font-size: 12px;
+        color: #777;
+        margin-top: 4px;
+    }
+
+    .reminder-modal{
+        max-width:420px;
+    }
+
+    .reminder-input-group{
+        display:flex;
+        gap:10px;
+        align-items:center;
+    }
+
+    .reminder-input-group input{
+        flex:1;
+        min-width:0;
+    }
+
+    .reminder-input-group select{
+        width:120px;
+    }
+
+    .reminder-save-btn{
+        width:100%;
+        margin-top:20px;
+    }
+
+    .reminder-modal{
+        max-width:420px;
+    }
+
+    .reminder-input-group{
+        display:flex;
+        gap:10px;
+        align-items:center;
+    }
+
+    .reminder-input-group input{
+        flex:1;
+        min-width:0;
+    }
+
+    .reminder-input-group select{
+        width:120px;
+    }
+
+    .reminder-save-btn{
+        width:100%;
+        margin-top:20px;
+    }
+
+</style>
+
+<div class="hero">
+    <h1>Admin Panel</h1>
+</div>
+
+<div class="admin-actions">
+
+    <!-- ADD USER -->
+    <button
+        type="button"
+        class="action-btn"
+        id="openAddUserModal"
+        style="flex:1;"
+    >
+        Add User
+    </button>
+
+    <!-- EDIT REMINDER -->
+    <button
+        type="button"
+        class="action-btn"
+        id="openReminderSettingsBtn"
+        style="flex:1;"
+    >
+        Edit Reminder
+    </button>
+
+    <!-- RESET PASSWORD -->
+    <button
+        type="button"
+        class="action-btn"
+        id="openResetModal"
+        style="flex:1;"
+    >
+        Reset Password
+    </button>
+
+</div>
+
+<div class="admin-table-wrapper">
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Change Role</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for user in users %}
+            <tr>
+                <td>{{ user[1] }}</td>
+                <td>{{ user[2] }}</td>
+                <td>{{ user[3] }}</td>
+
+                <td>
+                    {% if user[4] %}
+                        <span style="color: green; font-weight: 600;">Active</span>
+                    {% else %}
+                        <span style="color: red; font-weight: 600;">Inactive</span>
+                    {% endif %}
+                </td>
+
+                <td>
+                    <form method="POST" action="/admin/update_role/{{ user[0] }}" class="inline-role-form">
+                        <select name="role" class="role-select">
+                            <option value="user" {% if user[3] == 'user' %}selected{% endif %}>User</option>
+                            <option value="admin" {% if user[3] == 'admin' %}selected{% endif %}>Admin</option>
+                        </select>
+                        <button type="submit" class="small-btn save-btn">Save</button>
+                    </form>
+                </td>
+
+                <td>
+                    {% if user[0] != session['user_id'] %}
+                        {% if user[4] %}
+                            <!-- ACTIVE -->
+                            <form method="POST" action="/admin/deactivate_user/{{ user[0] }}" class="inline-delete-form">
+                                <button type="submit" class="small-btn delete-btn"
+                                    onclick="return confirm('Deactivate this user?')">
+                                    Deactivate
+                                </button>
+                            </form>
+                        {% else %}
+                            <!-- INACTIVE -->
+                            <form method="POST" action="/admin/activate_user/{{ user[0] }}" class="inline-delete-form">
+                                <button type="submit" class="small-btn activate-btn"
+                                    onclick="return confirm('Activate this user?')">
+                                    Activate
+                                </button>
+                            </form>
+                        {% endif %}
+                    {% else %}
+                        <span>-</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- MODAL -->
+<div id="addUserModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" id="closeAddUserModal">&times;</span>
+        <h2>Add User</h2>
+
+        <form
+            id="addUserForm"
+            method="POST"
+        >
+
+            <label>Name</label>
+            <input type="text" name="name" required>
+
+            <label>Email</label>
+            <input type="email" name="email" required>
+
+            <label>Password</label>
+
+            <div style="position: relative;">
+                <input 
+                    type="password" 
+                    name="password" 
+                    id="password"
+                    required
+                    pattern="^(?=.*[A-Z])(?=.*[\d\W]).{8,}$"
+                    title="Min 8 chars, 1 uppercase, 1 number/special"
+                    style="width: 100%; padding-right: 60px;"
+                >
+
+                <span id="togglePassword"
+                      style="
+                        position: absolute;
+                        right: 10px;
+                        top: 50%;
+                        transform: translateY(-50%);
+                        cursor: pointer;
+                        font-size: 14px;
+                        color: #007bff;
+                        user-select: none;
+                      ">
+                    Show
+                </span>
+            </div>
+
+            <div class="helper-text">
+                Must be 8+ characters, include uppercase & number/special character
+            </div>
+
+            <label>Role</label>
+            <select name="role" required>
+                <option value="user">User</option>
+                <option value="admin">Admin</option>
+            </select>
+
+           <button
+                type="button"
+                id="saveUserBtn"
+                class="primary-btn"
+                style="margin-top:15px;"
+            >
+                Create User
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- RESET PASSWORD MODAL -->
+<div id="resetModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" id="closeResetModal">&times;</span>
+        <h2>Reset User Password</h2>
+
+        <form
+            id="resetPasswordForm"
+            onsubmit="return false;"
+        >
+
+            <label>Select User</label>
+            <select name="user_id" required>
+                {% for user in users %}
+                    <option value="{{ user[0] }}">
+                        {{ user[1] }} ({{ user[2] }})
+                    </option>
+                {% endfor %}
+            </select>
+
+            <label>New Password</label>
+            <input 
+                type="password" 
+                name="password" 
+                required
+                pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.#_\-]).{8,}$"
+                title="Min 8 chars, 1 uppercase, 1 number, 1 special character"
+            >
+
+            <label>Confirm Password</label>
+            <input type="password" name="confirm_password" required>
+
+            <button
+                type="button"
+                id="resetPasswordBtn"
+                class="primary-btn"
+                style="margin-top:15px;"
+            >
+                Reset Password
+            </button>
+        </form>
+    </div>
+</div>
+
+<div id="reminderModal" class="modal">
+    <div class="modal-content reminder-modal">
+        <span class="close-btn" id="closeReminderModalBtn">&times;</span>
+        <h2>Reminder Settings</h2>
+
+        <form id="reminderForm" method="POST" action="/update_email_reminder">
+
+            <input type="hidden" id="from_email_flag" name="from_email">
+            <input type="hidden" id="all_items" name="all_items">
+
+            <input type="hidden" id="reminder_item_id" name="single_item_id">
+
+            <div id="singleReminderItem" style="display:none;">
+                <p id="reminderItemName"></p>
+            </div>
+
+            <div id="emailReminderItems">
+                <label>Select Expiring Item</label>
+                <select id="email_item_select" name="item_id">
+                    <option value="">-- Select Item --</option>
+                    {% for item in email_items %}
+                        <option value="{{ item[0] }}">
+                            {{ item[1] }}
+                            {% if item[5] == 1 %}
+                                (Stopped)
+                            {% elif item[4] %}
+                                ({{ item[4] }} days)
+                            {% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <label>Reminder Option</label>
+            <select id="reminder_option" name="reminder_option"
+                    onchange="toggleReminderInputs()"
+                    style="width:100%; padding:10px; margin-bottom:10px;">
+                <option value="custom">Custom Reminder</option>
+                <option value="stop">Stop Reminder</option>
+            </select>
+
+            <div id="customReminderSection">
+                <label>Start Reminder Before Expiry</label>
+
+                <div class="reminder-input-group">
+                    <input type="number" name="reminder_value" placeholder="Enter number">
+
+                    <select name="reminder_unit">
+                        <option value="days">Days</option>
+                        <option value="weeks">Weeks</option>
+                        <option value="months">Months</option>
+                    </select>
+                </div>
+            </div>
+
+            <button type="button" class="reminder-save-btn">Apply</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    const modal = document.getElementById("addUserModal");
+
+    document.getElementById("openAddUserModal").onclick = () => {
+        modal.style.display = "flex";
+    };
+
+    document.getElementById("closeAddUserModal").onclick = () => {
+        modal.style.display = "none";
+    };
+
+    window.onclick = (e) => {
+        if (e.target === modal) {
+            modal.style.display = "none";
+        }
+    };
+
+    const passwordInput = document.getElementById("password");
+    const togglePassword = document.getElementById("togglePassword");
+
+    togglePassword.addEventListener("click", function () {
+        const isHidden = passwordInput.type === "password";
+        passwordInput.type = isHidden ? "text" : "password";
+        this.textContent = isHidden ? "Hide" : "Show";
+    });
+
+    const resetModal = document.getElementById("resetModal");
+
+    const reminderModal =
+        document.getElementById("reminderModal");
+
+    document.getElementById("openReminderSettingsBtn").onclick = () => {
+
+        document.getElementById("singleReminderItem").style.display = "none";
+
+        document.getElementById("emailReminderItems").style.display = "block";
+
+        reminderModal.style.display = "flex";
+
+    };
+
+    document.getElementById("closeReminderModalBtn").onclick = () => {
+
+        reminderModal.style.display = "none";
+
+    };
+
+    document.getElementById("openResetModal").onclick = () => {
+        resetModal.style.display = "flex";
+    };
+
+    document.getElementById("closeResetModal").onclick = () => {
+        resetModal.style.display = "none";
+    };
+
+    window.addEventListener("click", (e) => {
+
+        if (e.target === resetModal) {
+            resetModal.style.display = "none";
+        }
+
+        if (e.target === reminderModal) {
+            reminderModal.style.display = "none";
+        }
+
+    });
+
+    document.querySelector(".reminder-save-btn")
+    .addEventListener("click", async () => {
+
+        const form =
+            document.getElementById("reminderForm");
+
+        const formData =
+            new FormData(form);
+
+        try {
+
+            const response = await fetch(
+                "/update_email_reminder",
+                {
+                    method: "POST",
+                    body: formData
+                }
+            );
+
+            const data = await response.json();
+
+            if (data.success) {
+
+                alert(data.message);
+
+            } else {
+
+                alert(data.message || "Failed to update reminder.");
+
+            }
+
+        } catch (err) {
+
+            alert("Something went wrong.");
+
+        }
+
+    });
+
+</script>
+
+<script>
+
+document.getElementById("saveUserBtn")
+.addEventListener("click", async () => {
+
+    const form =
+        document.getElementById("addUserForm");
+
+    const formData =
+        new FormData(form);
+
+    try {
+
+        const response = await fetch(
+            "/admin/add_user",
+            {
+                method: "POST",
+                body: formData
+            }
+        );
+
+        const data = await response.json();
+
+        if (data.success) {
+
+            alert(data.message);
+
+            // close modal
+            modal.style.display = "none";
+
+            // reset form
+            form.reset();
+
+            // refresh page
+            location.reload();
+
+        } else {
+
+            alert(data.message);
+
+        }
+
+    } catch (err) {
+
+        alert("Something went wrong.");
+
+    }
+
+});
+
+</script>
+
+<script>
+
+document.getElementById("resetPasswordBtn")
+.addEventListener("click", async () => {
+
+    const form =
+        document.getElementById("resetPasswordForm");
+
+    const formData =
+        new FormData(form);
+
+    try {
+
+        const response = await fetch(
+            "/admin/reset_password_direct",
+            {
+                method: "POST",
+                body: formData
+            }
+        );
+
+        const data = await response.json();
+
+        if (data.success) {
+
+            alert(data.message);
+
+            // close modal
+            resetModal.style.display = "none";
+
+            // reset form
+            form.reset();
+
+        } else {
+
+            alert(data.message);
+
+        }
+
+    } catch (err) {
+
+        alert("Something went wrong.");
+
+    }
+
+});
+
+</script>
+
+{% endblock %}

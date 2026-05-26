@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="hero">
+    <h1>System Logs</h1>
+</div>
+
+<!-- ========================
+     FILTER SECTION
+======================== -->
+<div class="table-wrapper" style="margin-bottom:20px;">
+
+    <!-- ROW 1 -->
+    <form
+        onsubmit="event.preventDefault(); loadLogs();"
+        style="
+            display:flex;
+            gap:10px;
+            margin-bottom:10px;
+        "
+    >
+
+        <div style="flex:1;">
+            <label>From Date</label>
+
+            <input
+                type="date"
+                name="start_date"
+                value="{{ start_date }}"
+            >
+        </div>
+
+        <div style="flex:1;">
+            <label>To Date</label>
+
+            <input
+                type="date"
+                name="end_date"
+                value="{{ end_date }}"
+            >
+        </div>
+
+        <div style="flex:1;">
+            <label>&nbsp;</label>
+
+            <button type="submit">
+                Filter Logs
+            </button>
+        </div>
+
+    </form>
+
+    <!-- ROW 2 -->
+    <div style="
+        display:flex;
+        gap:10px;
+    ">
+
+        <!-- SEARCH -->
+        <div style="flex:1;">
+            <input
+                type="text"
+                id="searchInput"
+                onkeyup="filterLogs()"
+                placeholder="Search action..."
+            >
+        </div>
+
+        <!-- USER FILTER -->
+        <div style="flex:1;">
+
+            {% set users = logs | map(attribute=0) | unique | list %}
+
+            <select id="userFilter">
+
+                <option value="">All Users</option>
+
+                {% for user in users %}
+                    <option value="{{ user }}">{{ user }}</option>
+                {% endfor %}
+
+            </select>
+
+        </div>
+
+        <!-- TOP FILTER -->
+        <div style="flex:1;">
+
+            <select onchange="changePerPage(this.value)">
+
+                <option value="10" {% if per_page == 10 %}selected{% endif %}>
+                    All
+                </option>
+
+                <option value="25" {% if per_page == 25 %}selected{% endif %}>
+                    Top 25
+                </option>
+
+                <option value="50" {% if per_page == 50 %}selected{% endif %}>
+                    Top 50
+                </option>
+
+                <option value="100" {% if per_page == 100 %}selected{% endif %}>
+                    Top 100
+                </option>
+
+            </select>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ========================
+     LOG TABLE
+======================== -->
+<div id="logsContainer">
+
+    {% include "logs_partial.html" %}
+
+</div>
+
+<!-- ========================
+     TOP FILTER JS
+======================== -->
+<script>
+function changePerPage() {
+
+    loadLogs(1);
+
+}
+</script>
+
+<script>
+
+async function loadLogs(page = 1) {
+
+    const startDate =
+        document.querySelector('[name="start_date"]').value;
+
+    const endDate =
+        document.querySelector('[name="end_date"]').value;
+
+    const perPage =
+        document.querySelector(
+            '[onchange="changePerPage(this.value)"]'
+        ).value;
+
+    const response = await fetch(
+        `/logs_partial?page=${page}&per_page=${perPage}&start_date=${startDate}&end_date=${endDate}`
+    );
+
+    const html = await response.text();
+
+    document.getElementById("logsContainer").innerHTML = html;
+    filterLogs();
+
+}
+
+function changePerPage() {
+
+    loadLogs(1);
+
+}
+
+function filterLogs() {
+
+    const search =
+        document.getElementById("searchInput")
+        .value
+        .toLowerCase();
+
+    const rows =
+        document.querySelectorAll(".log-row");
+
+    rows.forEach(row => {
+
+        const user =
+            row.dataset.user || "";
+
+        const action =
+            row.dataset.action || "";
+
+        if (
+            user.includes(search) ||
+            action.includes(search)
+        ) {
+
+            row.style.display = "";
+
+        } else {
+
+            row.style.display = "none";
+
+        }
+
+    });
+
+}
+
+</script>
+
+{% endblock %}

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title if title else "Expiry Reminder" }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body data-role="{{ session.get('role', '') }}">
+    <header class="site-header">
+        <div class="top-notice">
+            <div class="notice-track">
+                AKC Expiry Reminder System — Manage expiry dates and receive timely reminders.
+            </div>
+        </div>
+
+        <div class="nav-wrap">
+            <a href="{% if session.get('user_id') %}/dashboard{% else %}/login{% endif %}" class="brand">
+                <img src="{{ url_for('static', filename='images/AKC_Logo.png') }}" alt="AKC Logo">
+            </a>
+
+            <nav class="site-nav">
+                <ul class="menu">
+                    {% if session.get('user_id') %}
+                        <li><a href="/dashboard">Dashboard</a></li>
+                        <li><a href="/logs">Logs</a></li>
+                        <li><a href="/categories">Categories</a></li>
+                        {% if role == 'admin' %}
+
+                            <a href="/admin">Admin</a>
+
+                        {% else %}
+
+                            <a href="/user">User</a>
+
+                        {% endif %}
+                        <li><a href="/logout" class="btn-signup">Logout</a></li>
+                    {% else %}
+                        <li><a href="/login" class="btn-signup">Login</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main class="page-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-main">
+            <div>
+                <h4>About</h4>
+                <p>AKC Expiry Reminder System helps users manage expiry dates and receive reminders on time.</p>
+            </div>
+            <div>
+                <h4>Quick Access</h4>
+                <p><a href="/dashboard">Dashboard</a></p>
+                <p><a href="/logs">Logs</a></p>
+                {% if session.get('role') == 'admin' %}
+                    <p><a href="/admin">Admin</a></p>
+                {% endif %}
+            </div>
+            <div>
+                <h4>Support</h4>
+                <p>Need help? Contact your administrator or support team.</p>
+            </div>
+        </div>
+
+        <div class="footer-bottom">
+            <p>&copy; 2026 AKC Expiry Reminder System. All rights reserved.</p>
+        </div>
+    </footer>
+</body>
+</html>
